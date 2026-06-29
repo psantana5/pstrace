@@ -231,9 +231,20 @@ format_retval(long val)
 	}
 }
 
+static pid_t output_pid;
+
 static void
 print_entry(struct tracee *t, pid_t pid)
 {
+	if (follow_forks && output_pid && output_pid != pid) {
+		struct tracee *ot = find_tracee(output_pid);
+		if (ot && ot->state == STATE_ENTER) {
+			fprintf(outf, " <unfinished ...>\n");
+			ot->state = STATE_INTERRUPTED;
+		}
+	}
+	output_pid = pid;
+
 	if (follow_forks)
 		fprintf(outf, "[pid %d] ", pid);
 
@@ -252,7 +263,9 @@ print_exit(struct tracee *t, pid_t pid, long retval)
 		fprintf(outf, ") = ");
 		format_retval(retval);
 		fprintf(outf, "\n");
+		output_pid = 0;
 	} else if (t->state == STATE_INTERRUPTED) {
+		output_pid = pid;
 		if (follow_forks)
 			fprintf(outf, "[pid %d] ", pid);
 		fprintf(outf, "%s(", t->syscall_name);
@@ -264,6 +277,7 @@ print_exit(struct tracee *t, pid_t pid, long retval)
 		fprintf(outf, ") = ");
 		format_retval(retval);
 		fprintf(outf, "\n");
+		output_pid = 0;
 	}
 	t->state = STATE_IDLE;
 }
@@ -334,7 +348,9 @@ finish_entry(struct tracee *t, pid_t pid)
 {
 	if (t->state == STATE_ENTER) {
 		fprintf(outf, ") = ?\n");
+		output_pid = 0;
 	} else if (t->state == STATE_INTERRUPTED) {
+		output_pid = pid;
 		if (follow_forks)
 			fprintf(outf, "[pid %d] ", pid);
 		fprintf(outf, "%s(", t->syscall_name);
@@ -344,6 +360,7 @@ finish_entry(struct tracee *t, pid_t pid)
 			format_arg(pid, t->args[i], t->arg_types[i]);
 		}
 		fprintf(outf, ") = ?\n");
+		output_pid = 0;
 	}
 	t->state = STATE_IDLE;
 }
