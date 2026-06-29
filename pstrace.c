@@ -16,7 +16,7 @@
 
 #define MAX_TRACEES 256
 #define STRBUF_SIZE 1024
-#define STRMAX      256
+#define STRMAX      32
 
 enum {
 	STATE_IDLE,
@@ -117,20 +117,20 @@ peek_word(pid_t pid, unsigned long addr, long *out)
 }
 
 static char *
-read_string(pid_t pid, unsigned long addr)
+read_string(pid_t pid, unsigned long addr, int *truncated)
 {
 	static char buf[STRBUF_SIZE];
 	char *p = buf;
 	unsigned long off = 0;
 	size_t remain = STRMAX;
 	int done = 0;
-	int any = 0;
+
+	*truncated = 0;
 
 	while (remain > 0 && !done) {
 		long word;
 		if (peek_word(pid, addr + off, &word) < 0)
 			break;
-		any = 1;
 
 		for (int i = 0; i < (int)sizeof(long) && remain > 0; i++) {
 			unsigned char c = ((unsigned char *)&word)[i];
@@ -150,8 +150,8 @@ read_string(pid_t pid, unsigned long addr)
 		off += sizeof(long);
 	}
 
-	if (!done && any)
-		memcpy(p - 3, "...", 3);
+	if (!done)
+		*truncated = 1;
 
 	*p = '\0';
 	return buf;
@@ -168,10 +168,13 @@ format_arg(pid_t pid, unsigned long val, enum arg_type type)
 		fprintf(outf, "0%lo", val);
 		break;
 	case ARG_STR:
-		if (val == 0)
+		if (val == 0) {
 			fprintf(outf, "NULL");
-		else
-			fprintf(outf, "\"%s\"", read_string(pid, val));
+		} else {
+			int trunc;
+			char *s = read_string(pid, val, &trunc);
+			fprintf(outf, "\"%s\"%s", s, trunc ? "..." : "");
+		}
 		break;
 	case ARG_FD:
 		if ((int)val == -100)
