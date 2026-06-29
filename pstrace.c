@@ -268,14 +268,65 @@ print_exit(struct tracee *t, pid_t pid, long retval)
 	t->state = STATE_IDLE;
 }
 
-static void
-handle_signal(struct tracee *t, int sig)
+static const char *
+sicode_name(int sig, int code)
 {
+	if (sig == SIGCHLD) {
+		switch (code) {
+		case 1:  return "CLD_EXITED";
+		case 2:  return "CLD_KILLED";
+		case 3:  return "CLD_DUMPED";
+		case 4:  return "CLD_TRAPPED";
+		case 5:  return "CLD_STOPPED";
+		case 6:  return "CLD_CONTINUED";
+		}
+	}
+	switch (code) {
+	case 0:   return "SI_USER";
+	case -1:  return "SI_QUEUE";
+	case -2:  return "SI_TIMER";
+	case -3:  return "SI_MESGQ";
+	case -4:  return "SI_ASYNCIO";
+	case -5:  return "SI_SIGIO";
+	case -6:  return "SI_TKILL";
+	}
+	if (code > 0 && code < 0x80) return "SI_KERNEL";
+	return NULL;
+}
+
+static void
+handle_signal(struct tracee *t, pid_t pid, int sig)
+{
+	siginfo_t si;
+
 	if (t->state == STATE_ENTER) {
 		fprintf(outf, " <unfinished ...>\n");
 		t->state = STATE_INTERRUPTED;
 	}
-	fprintf(outf, "--- %s ---\n", strsignal(sig));
+
+	fprintf(outf, "--- %s {si_signo=%s", strsignal(sig), strsignal(sig));
+
+	if (ptrace(PTRACE_GETSIGINFO, pid, NULL, &si) == 0) {
+		const char *cn = sicode_name(sig, si.si_code);
+		fprintf(outf, ", si_code=%s", cn ? cn : "?");
+
+		if (si.si_code <= 0) {
+			fprintf(outf, ", si_pid=%d, si_uid=%d",
+			    si.si_pid, si.si_uid);
+		}
+
+		if (sig == SIGCHLD && (unsigned)si.si_code <= 6) {
+			fprintf(outf, ", si_status=%d", si.si_status);
+		}
+
+		if (sig == SIGILL || sig == SIGFPE ||
+		    sig == SIGSEGV || sig == SIGBUS)
+			fprintf(outf, ", si_addr=%p", si.si_addr);
+	} else {
+		fprintf(outf, ", si_code=?");
+	}
+
+	fprintf(outf, "} ---\n");
 }
 
 static void
@@ -474,7 +525,7 @@ do_trace(pid_t pid)
 		} else if (sig == SIGSTOP) {
 			sig = SIGCONT;
 		} else {
-			handle_signal(t, sig);
+			handle_signal(t, w, sig);
 		}
 
 next:
