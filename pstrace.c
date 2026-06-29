@@ -40,7 +40,7 @@ static int              follow_forks;
 static FILE            *outf;
 static unsigned long    ptrace_opts;
 
-static void
+static void __attribute__((noreturn))
 die(const char *fmt, ...)
 {
 	va_list ap;
@@ -497,8 +497,9 @@ main(int argc, char *argv[])
 	const char *outfile = NULL;
 
 	outf = stderr;
+	opterr = 0;
 
-	while ((opt = getopt(argc, argv, "fhp:o:")) != -1) {
+	while ((opt = getopt(argc, argv, "+:fhp:o:")) != -1) {
 		switch (opt) {
 		case 'f':
 			follow_forks = 1;
@@ -511,8 +512,19 @@ main(int argc, char *argv[])
 			outfile = optarg;
 			break;
 		case 'h':
-		default:
 			usage();
+			break;
+		case ':':
+			if (optopt == 'p')
+				die("pstrace: -p requires a PID argument");
+			if (optopt == 'o')
+				die("pstrace: -o requires a filename argument");
+			die("pstrace: -%c requires an argument", optopt);
+			break;
+		case '?':
+		default:
+			die("pstrace: unknown option '-%c'", optopt);
+			break;
 		}
 	}
 
