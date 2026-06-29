@@ -1,7 +1,6 @@
 # pstrace
 
-A minimal strace clone for Linux x86_64 — traces system calls and signals
-using ptrace(2). Zero dependencies beyond libc.
+A minimal Linux syscall tracer for x86_64 using ptrace(2).
 
 ## Build
 
