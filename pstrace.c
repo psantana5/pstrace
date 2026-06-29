@@ -172,6 +172,81 @@ format_arg(pid_t pid, unsigned long val, enum arg_type type)
 		else
 			fprintf(outf, "\"%s\"", read_string(pid, val));
 		break;
+	case ARG_FD:
+		if ((int)val == -100)
+			fprintf(outf, "AT_FDCWD");
+		else
+			fprintf(outf, "%d", (int)val);
+		break;
+	case ARG_OFLAG:
+	case ARG_MMAP_PROT:
+	case ARG_MMAP_FLAGS:
+	case ARG_CLONE_FLAGS:
+	case ARG_SOCK_DOMAIN:
+	case ARG_SOCK_TYPE:
+	case ARG_SIGNAL:
+	case ARG_ACCESS: {
+		const struct flag_def *tbl = NULL;
+		int n = 0;
+		const char *zero = NULL;
+
+		switch (type) {
+		case ARG_OFLAG:
+			tbl = open_flags; n = open_flags_n;
+			zero = "O_RDONLY";
+			break;
+		case ARG_MMAP_PROT:
+			tbl = mmap_prot; n = mmap_prot_n;
+			zero = "PROT_NONE";
+			break;
+		case ARG_MMAP_FLAGS:
+			tbl = mmap_flags; n = mmap_flags_n;
+			break;
+		case ARG_CLONE_FLAGS:
+			tbl = clone_flags; n = clone_flags_n;
+			break;
+		case ARG_SOCK_DOMAIN:
+			tbl = sock_domains; n = sock_domains_n;
+			break;
+		case ARG_SOCK_TYPE:
+			tbl = sock_types; n = sock_types_n;
+			break;
+		case ARG_SIGNAL:
+			tbl = signal_names; n = signal_names_n;
+			break;
+		case ARG_ACCESS:
+			tbl = access_modes; n = access_modes_n;
+			zero = "F_OK";
+			break;
+		default:
+			break;
+		}
+
+		int first = 1;
+		unsigned long seen = 0;
+
+		if (val == 0 && zero) {
+			fprintf(outf, "%s", zero);
+			break;
+		}
+
+		for (int i = 0; i < n; i++) {
+			if (tbl[i].value && (val & tbl[i].value) == tbl[i].value) {
+				fprintf(outf, "%s%s", first ? "" : "|", tbl[i].name);
+				seen |= tbl[i].value;
+				first = 0;
+			}
+		}
+
+		if (val & ~seen) {
+			fprintf(outf, "%s0x%lx", first ? "" : "|", val & ~seen);
+			first = 0;
+		}
+
+		if (first)
+			fprintf(outf, "0");
+		break;
+	}
 	case ARG_HEX:
 	case ARG_NONE:
 	default:
