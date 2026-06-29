@@ -55,8 +55,21 @@ static void
 usage(void)
 {
 	fprintf(stderr,
-	    "pstrace - trace system calls and signals\n"
-	    "Usage: pstrace [-f] [-p PID] [-o FILE] [command [args...]]\n");
+	    "Usage: pstrace [OPTION]... [COMMAND [ARG]...]\n"
+	    "       pstrace [OPTION]... -p PID\n"
+	    "\n"
+	    "Trace system calls and signals of a process.\n"
+	    "\n"
+	    "  -f          follow forks (trace child processes)\n"
+	    "  -p PID      attach to an existing process\n"
+	    "  -o FILE     write trace output to FILE instead of stderr\n"
+	    "  -h          show this help and exit\n"
+	    "\n"
+	    "Examples:\n"
+	    "  pstrace /bin/ls -l          trace a single command\n"
+	    "  pstrace -f make             trace all child processes\n"
+	    "  pstrace -p 1234             attach to running PID\n"
+	    "  pstrace -o trace.out cat f  write trace to file\n");
 	exit(2);
 }
 
@@ -507,7 +520,7 @@ main(int argc, char *argv[])
 		die("pstrace: cannot specify both -p and a command");
 
 	if (!attach && optind >= argc)
-		die("pstrace: must specify -p PID or a command");
+		usage();
 
 	if (outfile) {
 		FILE *f = fopen(outfile, "w");
