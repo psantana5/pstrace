@@ -123,11 +123,13 @@ read_string(pid_t pid, unsigned long addr)
 	unsigned long off = 0;
 	size_t remain = STRMAX;
 	int done = 0;
+	int any = 0;
 
 	while (remain > 0 && !done) {
 		long word;
 		if (peek_word(pid, addr + off, &word) < 0)
 			break;
+		any = 1;
 
 		for (int i = 0; i < (int)sizeof(long) && remain > 0; i++) {
 			unsigned char c = ((unsigned char *)&word)[i];
@@ -147,7 +149,7 @@ read_string(pid_t pid, unsigned long addr)
 		off += sizeof(long);
 	}
 
-	if (!done)
+	if (!done && any)
 		memcpy(p - 3, "...", 3);
 
 	*p = '\0';
@@ -319,14 +321,16 @@ handle_event(struct tracee *t, pid_t pid, int event)
 
 		if (follow_forks)
 			add_tracee((pid_t)child_pid);
+		else
+			ptrace(PTRACE_DETACH, (pid_t)child_pid, NULL, NULL);
 		break;
 	}
 	case PTRACE_EVENT_EXEC:
 		if (t->state == STATE_ENTER) {
 			fprintf(outf, " <unfinished ...>\n");
+			t->state = STATE_INTERRUPTED;
 		}
 		fprintf(outf, "+++ execve +++\n");
-		t->state = STATE_IDLE;
 		break;
 	default:
 		break;
