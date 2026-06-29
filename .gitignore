@@ -1,2 +1,2 @@
 pstrace
-*.o
+obj/
