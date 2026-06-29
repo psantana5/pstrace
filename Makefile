@@ -1,10 +1,12 @@
 .PHONY: all clean
 
 CC       = cc
-CFLAGS   = -std=c11 -Wall -Wextra -Wpedantic -O2 -g
+CFLAGS   = -std=c11 -Wall -Wextra -Wpedantic -O2 -g -Isrc
 LDFLAGS  =
 
+SRCDIR   = src
 OBJDIR   = obj
+SRCS     = $(SRCDIR)/pstrace.c $(SRCDIR)/syscalls.c $(SRCDIR)/flags.c
 OBJS     = $(OBJDIR)/pstrace.o $(OBJDIR)/syscalls.o $(OBJDIR)/flags.o
 
 all: pstrace
@@ -15,13 +17,13 @@ pstrace: $(OBJS)
 $(OBJDIR):
 	mkdir -p $(OBJDIR)
 
-$(OBJDIR)/pstrace.o:  pstrace.c  syscalls.h flags.h | $(OBJDIR)
+$(OBJDIR)/pstrace.o:  $(SRCDIR)/pstrace.c  $(SRCDIR)/syscalls.h $(SRCDIR)/flags.h | $(OBJDIR)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(OBJDIR)/syscalls.o: syscalls.c syscalls.h | $(OBJDIR)
+$(OBJDIR)/syscalls.o: $(SRCDIR)/syscalls.c $(SRCDIR)/syscalls.h | $(OBJDIR)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(OBJDIR)/flags.o:    flags.c    flags.h    | $(OBJDIR)
+$(OBJDIR)/flags.o:    $(SRCDIR)/flags.c    $(SRCDIR)/flags.h    | $(OBJDIR)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 clean:
