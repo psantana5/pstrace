@@ -218,7 +218,10 @@ static void
 format_retval(long val)
 {
 	if (val >= 0) {
-		fprintf(outf, "%ld", val);
+		if ((unsigned long)val < 0x100000000UL)
+			fprintf(outf, "%ld", val);
+		else
+			fprintf(outf, "0x%lx", (unsigned long)val);
 	} else if (val > -4096) {
 		int e = (int)(-val);
 		const char *name = errno_name(e);
